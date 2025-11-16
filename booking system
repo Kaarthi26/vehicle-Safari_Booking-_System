@@ -1,0 +1,803 @@
+// ============= DATABASE SETUP (SQL) =============
+/*
+CREATE DATABASE vehicle_rental_system;
+USE vehicle_rental_system;
+
+CREATE TABLE vehicles (
+    vehicle_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    capacity INT NOT NULL,
+    price_per_day DECIMAL(10,2) NOT NULL,
+    features TEXT,
+    is_available BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE bookings (
+    booking_id INT PRIMARY KEY AUTO_INCREMENT,
+    customer_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    vehicle_id INT NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    passengers INT NOT NULL,
+    destination VARCHAR(200) NOT NULL,
+    add_ons TEXT,
+    total_cost DECIMAL(10,2) NOT NULL,
+    booking_date DATE NOT NULL,
+    status VARCHAR(20) DEFAULT 'Confirmed',
+    FOREIGN KEY (vehicle_id) REFERENCES vehicles(vehicle_id)
+);
+
+-- Insert sample vehicles
+INSERT INTO vehicles (name, category, capacity, price_per_day, features) VALUES
+('Land Cruiser Safari', 'Safari', 7, 150.00, '4WD,Pop-up Roof,GPS,Cooler'),
+('Safari Van', 'Safari', 12, 200.00, 'Extended Roof,Large Windows,AC,Radio'),
+('Luxury SUV', 'Luxury', 5, 120.00, 'Leather Seats,Premium Sound,GPS,AC'),
+('Jeep Wrangler', 'Adventure', 4, 100.00, 'Open Top,4WD,Off-road Tires,Rugged'),
+('Mini Bus', 'Group', 20, 250.00, 'AC,Sound System,Comfortable Seats,Storage'),
+('Economy Sedan', 'Economy', 4, 60.00, 'Fuel Efficient,AC,Bluetooth,GPS');
+*/
+
+// ============= Vehicle.java =============
+import java.util.Arrays;
+import java.util.List;
+
+class Vehicle {
+    private int vehicleId;
+    private String name;
+    private String category;
+    private int capacity;
+    private double pricePerDay;
+    private List<String> features;
+    private boolean isAvailable;
+
+    public Vehicle(int vehicleId, String name, String category, int capacity, 
+                   double pricePerDay, String features, boolean isAvailable) {
+        this.vehicleId = vehicleId;
+        this.name = name;
+        this.category = category;
+        this.capacity = capacity;
+        this.pricePerDay = pricePerDay;
+        this.features = Arrays.asList(features.split(","));
+        this.isAvailable = isAvailable;
+    }
+
+    public void display() {
+        System.out.println("\n" + "=".repeat(60));
+        System.out.println("ID: " + vehicleId + " | " + name);
+        System.out.println("Category: " + category + " | Capacity: " + capacity + " passengers");
+        System.out.println("Price: $" + pricePerDay + "/day | Status: " + 
+                          (isAvailable ? "Available" : "Booked"));
+        System.out.println("Features: " + String.join(", ", features));
+        System.out.println("=".repeat(60));
+    }
+
+    // Getters and Setters
+    public int getVehicleId() { return vehicleId; }
+    public String getName() { return name; }
+    public String getCategory() { return category; }
+    public int getCapacity() { return capacity; }
+    public double getPricePerDay() { return pricePerDay; }
+    public boolean isAvailable() { return isAvailable; }
+    public void setAvailable(boolean available) { isAvailable = available; }
+}
+
+// ============= Booking.java =============
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+class Booking {
+    private int bookingId;
+    private String customerName;
+    private String email;
+    private String phone;
+    private Vehicle vehicle;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    private int passengers;
+    private String destination;
+    private List<String> addOns;
+    private double totalCost;
+    private LocalDate bookingDate;
+    private String status;
+
+    private static final Map<String, Double> ADD_ON_PRICES = new HashMap<String, Double>() {{
+        put("Professional Guide", 50.0);
+        put("Camping Equipment", 30.0);
+        put("Meal Package", 40.0);
+        put("Full Insurance", 25.0);
+    }};
+
+    public Booking(int bookingId, String customerName, String email, String phone, 
+                   Vehicle vehicle, LocalDate startDate, LocalDate endDate, 
+                   int passengers, String destination, String addOns, 
+                   LocalDate bookingDate, String status) {
+        this.bookingId = bookingId;
+        this.customerName = customerName;
+        this.email = email;
+        this.phone = phone;
+        this.vehicle = vehicle;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.passengers = passengers;
+        this.destination = destination;
+        this.addOns = addOns.isEmpty() ? Arrays.asList() : Arrays.asList(addOns.split(","));
+        this.bookingDate = bookingDate;
+        this.status = status;
+        this.totalCost = calculateTotal();
+    }
+
+    public Booking(String customerName, String email, String phone, Vehicle vehicle,
+                   LocalDate startDate, LocalDate endDate, int passengers, 
+                   String destination, List<String> addOns) {
+        this.customerName = customerName;
+        this.email = email;
+        this.phone = phone;
+        this.vehicle = vehicle;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.passengers = passengers;
+        this.destination = destination;
+        this.addOns = addOns;
+        this.bookingDate = LocalDate.now();
+        this.status = "Confirmed";
+        this.totalCost = calculateTotal();
+    }
+
+    private double calculateTotal() {
+        long days = ChronoUnit.DAYS.between(startDate, endDate);
+        if (days <= 0) days = 1;
+
+        double vehicleCost = vehicle.getPricePerDay() * days;
+        double addOnCost = 0;
+
+        for (String addOn : addOns) {
+            addOnCost += ADD_ON_PRICES.getOrDefault(addOn, 0.0) * days;
+        }
+
+        return vehicleCost + addOnCost;
+    }
+
+    public void display() {
+        long days = ChronoUnit.DAYS.between(startDate, endDate);
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("BOOKING ID: " + bookingId + " | Status: " + status);
+        System.out.println("=".repeat(70));
+        System.out.println("Customer: " + customerName);
+        System.out.println("Email: " + email + " | Phone: " + phone);
+        System.out.println("Vehicle: " + vehicle.getName() + " (" + vehicle.getCategory() + ")");
+        System.out.println("Destination: " + destination);
+        System.out.println("Passengers: " + passengers);
+        System.out.println("Period: " + startDate + " to " + endDate + " (" + days + " days)");
+        if (!addOns.isEmpty()) {
+            System.out.println("Add-ons: " + String.join(", ", addOns));
+        }
+        System.out.println("Booking Date: " + bookingDate);
+        System.out.println("TOTAL COST: $" + String.format("%.2f", totalCost));
+        System.out.println("=".repeat(70));
+    }
+
+    // Getters
+    public int getBookingId() { return bookingId; }
+    public String getCustomerName() { return customerName; }
+    public String getEmail() { return email; }
+    public String getPhone() { return phone; }
+    public Vehicle getVehicle() { return vehicle; }
+    public LocalDate getStartDate() { return startDate; }
+    public LocalDate getEndDate() { return endDate; }
+    public int getPassengers() { return passengers; }
+    public String getDestination() { return destination; }
+    public List<String> getAddOns() { return addOns; }
+    public double getTotalCost() { return totalCost; }
+    public LocalDate getBookingDate() { return bookingDate; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+}
+
+// ============= DatabaseManager.java =============
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+class DatabaseManager {
+    private static final String URL = "jdbc:mysql://localhost:3306/vehicle_rental_system";
+    private static final String USER = "root";  // Change as needed
+    private static final String PASSWORD = "";  // Change as needed
+
+    private Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+
+    // Vehicle Operations
+    public List<Vehicle> getAllVehicles() {
+        List<Vehicle> vehicles = new ArrayList<>();
+        String query = "SELECT * FROM vehicles";
+
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+
+            while (rs.next()) {
+                vehicles.add(new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                ));
+            }
+        } catch (SQLException e) {
+            System.out.println("Error fetching vehicles: " + e.getMessage());
+        }
+
+        return vehicles;
+    }
+
+    public List<Vehicle> getAvailableVehicles() {
+        List<Vehicle> vehicles = new ArrayList<>();
+        String query = "SELECT * FROM vehicles WHERE is_available = TRUE";
+
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+
+            while (rs.next()) {
+                vehicles.add(new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                ));
+            }
+        } catch (SQLException e) {
+            System.out.println("Error fetching available vehicles: " + e.getMessage());
+        }
+
+        return vehicles;
+    }
+
+    public Vehicle getVehicleById(int vehicleId) {
+        String query = "SELECT * FROM vehicles WHERE vehicle_id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            pstmt.setInt(1, vehicleId);
+            ResultSet rs = pstmt.executeQuery();
+
+            if (rs.next()) {
+                return new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                );
+            }
+        } catch (SQLException e) {
+            System.out.println("Error fetching vehicle: " + e.getMessage());
+        }
+
+        return null;
+    }
+
+    public List<Vehicle> searchVehicles(String searchTerm, String category) {
+        List<Vehicle> vehicles = new ArrayList<>();
+        StringBuilder query = new StringBuilder("SELECT * FROM vehicles WHERE is_available = TRUE");
+
+        if (!searchTerm.isEmpty()) {
+            query.append(" AND (name LIKE ? OR features LIKE ?)");
+        }
+        if (!category.equals("all")) {
+            query.append(" AND category = ?");
+        }
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query.toString())) {
+
+            int paramIndex = 1;
+            if (!searchTerm.isEmpty()) {
+                String searchPattern = "%" + searchTerm + "%";
+                pstmt.setString(paramIndex++, searchPattern);
+                pstmt.setString(paramIndex++, searchPattern);
+            }
+            if (!category.equals("all")) {
+                pstmt.setString(paramIndex, category);
+            }
+
+            ResultSet rs = pstmt.executeQuery();
+            while (rs.next()) {
+                vehicles.add(new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                ));
+            }
+        } catch (SQLException e) {
+            System.out.println("Error searching vehicles: " + e.getMessage());
+        }
+
+        return vehicles;
+    }
+
+    public void updateVehicleAvailability(int vehicleId, boolean isAvailable) {
+        String query = "UPDATE vehicles SET is_available = ? WHERE vehicle_id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            pstmt.setBoolean(1, isAvailable);
+            pstmt.setInt(2, vehicleId);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            System.out.println("Error updating vehicle availability: " + e.getMessage());
+        }
+    }
+
+    // Booking Operations
+    public int createBooking(Booking booking) {
+        String query = "INSERT INTO bookings (customer_name, email, phone, vehicle_id, " +
+                      "start_date, end_date, passengers, destination, add_ons, total_cost, " +
+                      "booking_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
+
+            pstmt.setString(1, booking.getCustomerName());
+            pstmt.setString(2, booking.getEmail());
+            pstmt.setString(3, booking.getPhone());
+            pstmt.setInt(4, booking.getVehicle().getVehicleId());
+            pstmt.setDate(5, Date.valueOf(booking.getStartDate()));
+            pstmt.setDate(6, Date.valueOf(booking.getEndDate()));
+            pstmt.setInt(7, booking.getPassengers());
+            pstmt.setString(8, booking.getDestination());
+            pstmt.setString(9, String.join(",", booking.getAddOns()));
+            pstmt.setDouble(10, booking.getTotalCost());
+            pstmt.setDate(11, Date.valueOf(booking.getBookingDate()));
+            pstmt.setString(12, booking.getStatus());
+
+            pstmt.executeUpdate();
+
+            ResultSet rs = pstmt.getGeneratedKeys();
+            if (rs.next()) {
+                int bookingId = rs.getInt(1);
+                updateVehicleAvailability(booking.getVehicle().getVehicleId(), false);
+                return bookingId;
+            }
+        } catch (SQLException e) {
+            System.out.println("Error creating booking: " + e.getMessage());
+        }
+
+        return -1;
+    }
+
+    public List<Booking> getAllBookings() {
+        List<Booking> bookings = new ArrayList<>();
+        String query = "SELECT b.*, v.* FROM bookings b " +
+                      "JOIN vehicles v ON b.vehicle_id = v.vehicle_id " +
+                      "ORDER BY b.booking_id DESC";
+
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+
+            while (rs.next()) {
+                Vehicle vehicle = new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                );
+
+                bookings.add(new Booking(
+                    rs.getInt("booking_id"),
+                    rs.getString("customer_name"),
+                    rs.getString("email"),
+                    rs.getString("phone"),
+                    vehicle,
+                    rs.getDate("start_date").toLocalDate(),
+                    rs.getDate("end_date").toLocalDate(),
+                    rs.getInt("passengers"),
+                    rs.getString("destination"),
+                    rs.getString("add_ons"),
+                    rs.getDate("booking_date").toLocalDate(),
+                    rs.getString("status")
+                ));
+            }
+        } catch (SQLException e) {
+            System.out.println("Error fetching bookings: " + e.getMessage());
+        }
+
+        return bookings;
+    }
+
+    public Booking getBookingById(int bookingId) {
+        String query = "SELECT b.*, v.* FROM bookings b " +
+                      "JOIN vehicles v ON b.vehicle_id = v.vehicle_id " +
+                      "WHERE b.booking_id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            pstmt.setInt(1, bookingId);
+            ResultSet rs = pstmt.executeQuery();
+
+            if (rs.next()) {
+                Vehicle vehicle = new Vehicle(
+                    rs.getInt("vehicle_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("capacity"),
+                    rs.getDouble("price_per_day"),
+                    rs.getString("features"),
+                    rs.getBoolean("is_available")
+                );
+
+                return new Booking(
+                    rs.getInt("booking_id"),
+                    rs.getString("customer_name"),
+                    rs.getString("email"),
+                    rs.getString("phone"),
+                    vehicle,
+                    rs.getDate("start_date").toLocalDate(),
+                    rs.getDate("end_date").toLocalDate(),
+                    rs.getInt("passengers"),
+                    rs.getString("destination"),
+                    rs.getString("add_ons"),
+                    rs.getDate("booking_date").toLocalDate(),
+                    rs.getString("status")
+                );
+            }
+        } catch (SQLException e) {
+            System.out.println("Error fetching booking: " + e.getMessage());
+        }
+
+        return null;
+    }
+
+    public void cancelBooking(int bookingId) {
+        String query = "UPDATE bookings SET status = 'Cancelled' WHERE booking_id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            Booking booking = getBookingById(bookingId);
+            if (booking != null) {
+                pstmt.setInt(1, bookingId);
+                pstmt.executeUpdate();
+                updateVehicleAvailability(booking.getVehicle().getVehicleId(), true);
+                System.out.println("\n✓ Booking cancelled successfully!");
+            }
+        } catch (SQLException e) {
+            System.out.println("Error cancelling booking: " + e.getMessage());
+        }
+    }
+}
+
+// ============= RentalSystem.java (Main Application) =============
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Scanner;
+
+public class RentalSystem {
+    private DatabaseManager dbManager;
+    private Scanner scanner;
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+    private static final List<String> DESTINATIONS = Arrays.asList(
+        "Serengeti National Park",
+        "Maasai Mara Reserve",
+        "Kruger National Park",
+        "City Tour",
+        "Coastal Safari",
+        "Mountain Trek",
+        "Custom Route"
+    );
+
+    private static final List<String> AVAILABLE_ADD_ONS = Arrays.asList(
+        "Professional Guide",
+        "Camping Equipment",
+        "Meal Package",
+        "Full Insurance"
+    );
+
+    public RentalSystem() {
+        this.dbManager = new DatabaseManager();
+        this.scanner = new Scanner(System.in);
+    }
+
+    public void displayHeader() {
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("        VEHICLE RENTAL & SAFARI BOOKING SYSTEM");
+        System.out.println("        Your Adventure Starts Here!");
+        System.out.println("=".repeat(70));
+    }
+
+    public void displayMainMenu() {
+        System.out.println("\n" + "-".repeat(70));
+        System.out.println("MAIN MENU");
+        System.out.println("-".repeat(70));
+        System.out.println("1. Browse Available Vehicles");
+        System.out.println("2. Search Vehicles");
+        System.out.println("3. Make a Booking");
+        System.out.println("4. View All Bookings");
+        System.out.println("5. View Booking Details");
+        System.out.println("6. Cancel Booking");
+        System.out.println("7. Exit");
+        System.out.print("\nEnter your choice: ");
+    }
+
+    public void browseVehicles() {
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("AVAILABLE VEHICLES");
+        System.out.println("=".repeat(70));
+
+        List<Vehicle> vehicles = dbManager.getAvailableVehicles();
+
+        if (vehicles.isEmpty()) {
+            System.out.println("\nNo vehicles available at the moment.");
+            return;
+        }
+
+        for (Vehicle vehicle : vehicles) {
+            vehicle.display();
+        }
+
+        System.out.println("\nTotal available vehicles: " + vehicles.size());
+    }
+
+    public void searchVehicles() {
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("SEARCH VEHICLES");
+        System.out.println("=".repeat(70));
+
+        System.out.print("\nEnter search term (or press Enter to skip): ");
+        String searchTerm = scanner.nextLine().trim();
+
+        System.out.println("\nCategories:");
+        System.out.println("1. All");
+        System.out.println("2. Safari");
+        System.out.println("3. Luxury");
+        System.out.println("4. Adventure");
+        System.out.println("5. Group");
+        System.out.println("6. Economy");
+        System.out.print("Select category: ");
+
+        String category = "all";
+        int categoryChoice = getIntInput();
+
+        switch (categoryChoice) {
+            case 2: category = "Safari"; break;
+            case 3: category = "Luxury"; break;
+            case 4: category = "Adventure"; break;
+            case 5: category = "Group"; break;
+            case 6: category = "Economy"; break;
+        }
+
+        List<Vehicle> vehicles = dbManager.searchVehicles(searchTerm, category);
+
+        if (vehicles.isEmpty()) {
+            System.out.println("\nNo vehicles found matching your criteria.");
+            return;
+        }
+
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("SEARCH RESULTS");
+        System.out.println("=".repeat(70));
+
+        for (Vehicle vehicle : vehicles) {
+            vehicle.display();
+        }
+
+        System.out.println("\nFound " + vehicles.size() + " vehicle(s)");
+    }
+
+    public void makeBooking() {
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("NEW BOOKING");
+        System.out.println("=".repeat(70));
+
+        // Display available vehicles
+        List<Vehicle> vehicles = dbManager.getAvailableVehicles();
+        if (vehicles.isEmpty()) {
+            System.out.println("\nNo vehicles available for booking.");
+            return;
+        }
+
+        System.out.println("\nAvailable Vehicles:");
+        for (Vehicle vehicle : vehicles) {
+            System.out.println(vehicle.getVehicleId() + ". " + vehicle.getName() + 
+                             " - $" + vehicle.getPricePerDay() + "/day");
+        }
+
+        System.out.print("\nEnter Vehicle ID: ");
+        int vehicleId = getIntInput();
+
+        Vehicle selectedVehicle = dbManager.getVehicleById(vehicleId);
+        if (selectedVehicle == null || !selectedVehicle.isAvailable()) {
+            System.out.println("\nInvalid vehicle ID or vehicle not available.");
+            return;
+        }
+
+        selectedVehicle.display();
+
+        // Get customer details
+        System.out.print("\nEnter your name: ");
+        String name = scanner.nextLine().trim();
+
+        System.out.print("Enter your email: ");
+        String email = scanner.nextLine().trim();
+
+        System.out.print("Enter your phone: ");
+        String phone = scanner.nextLine().trim();
+
+        // Get booking details
+        System.out.print("Enter start date (yyyy-MM-dd): ");
+        LocalDate startDate = getDateInput();
+
+        System.out.print("Enter end date (yyyy-MM-dd): ");
+        LocalDate endDate = getDateInput();
+
+        if (endDate.isBefore(startDate)) {
+            System.out.println("\nEnd date cannot be before start date.");
+            return;
+        }
+
+        System.out.print("Number of passengers: ");
+        int passengers = getIntInput();
+
+        if (passengers > selectedVehicle.getCapacity()) {
+            System.out.println("\nExceeds vehicle capacity of " + selectedVehicle.getCapacity());
+            return;
+        }
+
+        // Select destination
+        System.out.println("\nDestinations:");
+        for (int i = 0; i < DESTINATIONS.size(); i++) {
+            System.out.println((i + 1) + ". " + DESTINATIONS.get(i));
+        }
+        System.out.print("Select destination: ");
+        int destChoice = getIntInput();
+        String destination = (destChoice > 0 && destChoice <= DESTINATIONS.size()) 
+                            ? DESTINATIONS.get(destChoice - 1) : "Custom Route";
+
+        // Select add-ons
+        List<String> selectedAddOns = new ArrayList<>();
+        System.out.println("\nAvailable Add-ons:");
+        for (int i = 0; i < AVAILABLE_ADD_ONS.size(); i++) {
+            System.out.println((i + 1) + ". " + AVAILABLE_ADD_ONS.get(i));
+        }
+        System.out.print("Enter add-on numbers separated by commas (or 0 for none): ");
+        String addOnInput = scanner.nextLine().trim();
+
+        if (!addOnInput.equals("0")) {
+            String[] addOnIndices = addOnInput.split(",");
+            for (String index : addOnIndices) {
+                try {
+                    int idx = Integer.parseInt(index.trim()) - 1;
+                    if (idx >= 0 && idx < AVAILABLE_ADD_ONS.size()) {
+                        selectedAddOns.add(AVAILABLE_ADD_ONS.get(idx));
+                    }
+                } catch (NumberFormatException e) {
+                    // Skip invalid input
+                }
+            }
+        }
+
+        // Create booking
+        Booking booking = new Booking(name, email, phone, selectedVehicle, 
+                                     startDate, endDate, passengers, 
+                                     destination, selectedAddOns);
+
+        // Display booking summary
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("BOOKING SUMMARY");
+        System.out.println("=".repeat(70));
+        System.out.println("Vehicle: " + selectedVehicle.getName());
+        System.out.println("Period: " + startDate + " to " + endDate);
+        System.out.println("Passengers: " + passengers);
+        System.out.println("Destination: " + destination);
+        if (!selectedAddOns.isEmpty()) {
+            System.out.println("Add-ons: " + String.join(", ", selectedAddOns));
+        }
+        System.out.println("\nTOTAL COST: $" + String.format("%.2f", booking.getTotalCost()));
+        System.out.println("=".repeat(70));
+
+        System.out.print("\nConfirm booking? (Y/N): ");
+        String confirm = scanner.nextLine().trim().toUpperCase();
+
+        if (confirm.equals("Y")) {
+            int bookingId = dbManager.createBooking(booking);
+            if (bookingId > 0) {
+                System.out.println("\n✓ Booking confirmed! Your Booking ID is: " + bookingId);
+            } else {
+                System.out.println("\n✗ Booking failed. Please try again.");
+            }
+        } else {
+            System.out.println("\nBooking cancelled.");
+        }
+    }
+
+    public void viewAllBookings() {
+        System.out.println("\n" + "=".repeat(70));
+        System.out.println("ALL BOOKINGS");
+        System.out.println("=".repeat(70));
+
+        List<Booking> bookings = dbManager.getAllBookings();
+
+        if (bookings.isEmpty()) {
+            System.out.println("\nNo bookings found.");
+            return;
+        }
+
+        for (Booking booking : bookings) {
+            booking.display();
+        }
+
+        System.out.println("\nTotal bookings: " + bookings.size());
+    }
+
+    public void viewBookingDetails() {
+        System.out.print("\nEnter Booking ID: ");
+        int bookingId = getIntInput();
+
+        Booking booking = dbManager.getBookingById(bookingId);
+
+        if (booking == null) {
+            System.out.println("\nBooking not found.");
+            return;
+        }
+
+        booking.display();
+    }
+
+    public void cancelBooking() {
+        System.out.print("\nEnter Booking ID to cancel: ");
+        int bookingId = getIntInput();
+
+        Booking booking = dbManager.getBookingById(bookingId);
+
+        if (booking == null) {
+            System.out.println("\nBooking not found.");
+            return;
+        }
+
+        if (booking.getStatus().equals("Cancelled")) {
+            System.out.println("\nThis booking is already cancelled.");
+            return;
+        }
+
+        booking.display();
+
+        System.out.print("\nAre you sure you want to cancel this booking? (Y/N): ");
+        String confirm = scanner.nextLine().trim().toUpperCase();
+
+        if (confirm.equals("Y")) {
+            dbManager.cancelBooking(bookingId);
+        } else {
+            System.out.println("\nC
